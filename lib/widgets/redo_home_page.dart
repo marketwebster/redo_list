@@ -1,0 +1,724 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:google_mobile_ads/google_mobile_ads.dart';
+import '../models/redo.dart';
+import '../services/settings_service.dart';
+import 'bottom_sheet_header.dart';
+import '../services/ad_service.dart';
+import '../providers/redo_provider.dart';
+import '../widgets/task_form.dart';
+import '../widgets/task_card.dart';
+import '../widgets/settings_page.dart';
+import '../widgets/info_page.dart';
+import '../widgets/gradient_background.dart';
+import 'dart:math' as math;
+import '../widgets/hold_to_reorder_list.dart';
+import 'package:flutter/services.dart';
+
+class RedoHomePage extends StatefulWidget {
+  final SettingsService settingsService;
+  final Function(Color) onColorThemeChanged;
+  final Color primaryColor;
+
+  const RedoHomePage({
+    super.key,
+    required this.settingsService,
+    required this.onColorThemeChanged,
+    required this.primaryColor,
+  });
+
+  @override
+  State<RedoHomePage> createState() => _RedoHomePageState();
+}
+
+class _RedoHomePageState extends State<RedoHomePage> {
+  final TextEditingController _searchController = TextEditingController();
+  TimePeriod _selectedPeriod = TimePeriod.daily;
+  bool _isFilterExpanded = false;
+  bool _isPriorityFilterExpanded = false;
+  bool _isSortExpanded = false;
+  int _priority = 2;
+  bool _enableStreak = false;
+  BannerAd? _bannerAd;
+  bool _isBannerAdLoaded = false;
+  String _searchQuery = '';
+  String _sortBy = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _searchController.addListener(() {
+      Provider.of<RedoProvider>(context, listen: false)
+          .setSearchQuery(_searchController.text.toLowerCase());
+    });
+    
+    // Initialize ads
+    _initializeAds().then((_) {
+      // Show interstitial ad after app is fully loaded and ads are initialized
+      if (mounted) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final adService = AdService();
+          adService.onAppOpened();
+        });
+      }
+    }).catchError((error) {
+      print('Error initializing ads: $error');
+    });
+  }
+
+  Future<void> _initializeAds() async {
+    try {
+      final adService = AdService();
+      await adService.initialize();
+      
+      // Wait a bit to ensure the ad view is ready
+      await Future.delayed(const Duration(milliseconds: 100));
+      
+      // Create and load banner ad
+      final bannerAd = adService.createBannerAd(BannerAdListener(
+        onAdLoaded: (ad) {
+          print('Banner ad loaded successfully');
+          if (mounted) {
+            setState(() {
+              _isBannerAdLoaded = true;
+            });
+          }
+        },
+        onAdFailedToLoad: (ad, error) {
+          print('Failed to load banner ad: $error');
+          ad.dispose();
+          if (mounted) {
+            setState(() {
+              _bannerAd = null;
+              _isBannerAdLoaded = false;
+            });
+          }
+        },
+        onAdOpened: (ad) => print('Banner ad opened'),
+        onAdClosed: (ad) => print('Banner ad closed'),
+      ));
+      
+      if (bannerAd != null) {
+        if (mounted) {
+          setState(() {
+            _bannerAd = bannerAd;
+          });
+        }
+        bannerAd.load();
+      } else {
+        print('Failed to create banner ad');
+      }
+    } catch (e) {
+      print('Error initializing ads: $e');
+    }
+  }
+
+  void _showAddRedoBottomSheet() {
+    final TextEditingController titleController = TextEditingController();
+    final GlobalKey<FormState> formKey = GlobalKey<FormState>();
+    TimePeriod selectedPeriod = _selectedPeriod;
+    int selectedPriority = _priority;
+    bool enableStreak = _enableStreak;
+
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) {
+        return GradientBottomSheet(
+          title: 'Add Task',
+          primaryColor: widget.primaryColor,
+          showCloseButton: true,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: EdgeInsets.only(
+                  bottom: MediaQuery.of(context).viewInsets.bottom + 16,
+                  left: 16.0,
+                  right: 16.0,
+                  top: 16.0,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const SizedBox(height: 8.0),
+                    TaskForm(
+                      controller: titleController,
+                      selectedPeriod: selectedPeriod,
+                      formKey: formKey,
+                      onPeriodChanged: (value) {
+                        selectedPeriod = value;
+                        setState(() {
+                          _selectedPeriod = value;
+                        });
+                      },
+                      onPriorityChanged: (value) {
+                        selectedPriority = value;
+                      },
+                      onAdd: (bool newEnableStreak) {
+                        if (formKey.currentState!.validate()) {
+                          Provider.of<RedoProvider>(context, listen: false).addRedo(
+                            titleController.text,
+                            selectedPeriod,
+                            selectedPriority,
+                            enableStreak: newEnableStreak,
+                          );
+                          HapticFeedback.mediumImpact();
+                          Navigator.pop(context);
+                        }
+                      },
+                      textColor: Colors.black87,
+                      showAddButton: true,
+                    ),
+                    const SizedBox(height: 24.0),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  void _showMenu(BuildContext context) {
+    final lightVariant = Color.lerp(widget.primaryColor, Colors.white, 0.8)!;
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (BuildContext context) {
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [Colors.white, lightVariant],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+            borderRadius: const BorderRadius.only(
+              topLeft: Radius.circular(20.0),
+              topRight: Radius.circular(20.0),
+            ),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(16.0),
+                decoration: BoxDecoration(
+                  color: widget.primaryColor,
+                  borderRadius: const BorderRadius.only(
+                    topLeft: Radius.circular(20.0),
+                    topRight: Radius.circular(20.0),
+                  ),
+                ),
+                child: const Text(
+                  'Menu',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              ListTile(
+                leading: Icon(Icons.settings, color: widget.primaryColor),
+                title: const Text('Settings'),
+                onTap: () {
+                  Navigator.pop(context);
+                  HapticFeedback.lightImpact();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => SettingsPage(
+                        settingsService: widget.settingsService,
+                        onColorThemeChanged: widget.onColorThemeChanged,
+                        primaryColor: widget.primaryColor,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              ListTile(
+                leading: Icon(Icons.info, color: widget.primaryColor),
+                title: Text('Info', style: TextStyle(color: Colors.black87)),
+                onTap: () {
+                  Navigator.pop(context);
+                  HapticFeedback.lightImpact();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => InfoPage(
+                        primaryColor: widget.primaryColor,
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  String _capitalize(String text) {
+    if (text.isEmpty) return text;
+    return '${text[0].toUpperCase()}${text.substring(1)}';
+  }
+
+  void _toggleRedo(String id) {
+    Provider.of<RedoProvider>(context, listen: false).toggleRedo(id, context);
+    ScaffoldMessenger.of(context).clearSnackBars();
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          Provider.of<RedoProvider>(context, listen: false)
+                  .redos
+                  .firstWhere((r) => r.id == id)
+                  .isCompleted
+              ? 'Task marked as complete!'
+              : 'Task marked as incomplete!',
+        ),
+        backgroundColor: widget.primaryColor,
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _confirmDelete(String id) async {
+    final deletedRedo = await Provider.of<RedoProvider>(context, listen: false).deleteRedo(id);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).hideCurrentSnackBar();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: const Text('Task deleted!'),
+          backgroundColor: const Color(0xFFEF4444),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Undo',
+            textColor: Colors.white,
+            onPressed: () {
+              Provider.of<RedoProvider>(context, listen: false).undoDelete(deletedRedo);
+            },
+          ),
+        ),
+      );
+    }
+  }
+
+  void _editRedo(String id, String title, TimePeriod period, int priority, {bool enableStreak = false}) {
+    Provider.of<RedoProvider>(context, listen: false).editRedo(
+      id,
+      title,
+      period,
+      priority,
+      enableStreak: enableStreak,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final redoProvider = Provider.of<RedoProvider>(context);
+    final groupedRedos = redoProvider.groupRedosByPeriod();
+    final isLargeScreen = MediaQuery.of(context).size.width > 600;
+    final appBarHeight = AppBar().preferredSize.height;
+    final statusBarHeight = MediaQuery.of(context).padding.top;
+    final horizontalPadding = isLargeScreen ? 48.0 : 16.0;
+    final verticalPadding = isLargeScreen ? 32.0 : 16.0;
+
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: widget.primaryColor,
+        iconTheme: const IconThemeData(color: Colors.white),
+        leading: Builder(
+          builder: (BuildContext context) {
+            return IconButton(
+              icon: const Icon(
+                Icons.format_indent_increase,
+                size: 28.0,
+                color: Colors.white,
+              ),
+              onPressed: () => Scaffold.of(context).openDrawer(),
+              tooltip: 'Open filter options drawer',
+            );
+          },
+        ),
+        actions: [
+          IconButton(
+            icon: const Icon(
+              Icons.share,
+              color: Colors.white,
+            ),
+            onPressed: () => Provider.of<RedoProvider>(context, listen: false).shareRedos(context),
+            tooltip: 'Share Redos',
+          ),
+          IconButton(
+            icon: const Icon(
+              Icons.menu,
+              color: Colors.white,
+            ),
+            onPressed: () => _showMenu(context),
+            tooltip: 'Open menu',
+          ),
+        ],
+      ),
+      drawer: Drawer(
+        backgroundColor: Colors.white,
+        child: ListView(
+          padding: EdgeInsets.zero,
+          children: [
+            Container(
+              height: appBarHeight + statusBarHeight,
+              color: widget.primaryColor,
+              padding: const EdgeInsets.fromLTRB(16.0, 0, 16.0, 8.0),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: Text(
+                  'Filter Redos',
+                  style: Theme.of(context).appBarTheme.titleTextStyle?.copyWith(
+                    color: Colors.white,
+                  ) ??
+                      const TextStyle(
+                        color: Colors.white,
+                        fontSize: 20.0,
+                        fontWeight: FontWeight.w600,
+                      ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: EdgeInsets.fromLTRB(
+                isLargeScreen ? 48.0 : 16.0,
+                16.0,
+                isLargeScreen ? 48.0 : 16.0,
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: _searchController,
+                    style: const TextStyle(color: Colors.black87),
+                    decoration: InputDecoration(
+                      labelText: 'Search Redos',
+                      labelStyle: const TextStyle(color: Colors.black87),
+                      suffixIcon: _searchController.text.isEmpty
+                          ? IconButton(
+                        icon: Icon(
+                          Icons.search,
+                          color: widget.primaryColor,
+                        ),
+                        onPressed: () {
+                          FocusScope.of(context).unfocus();
+                          Navigator.of(context).pop();
+                        },
+                      )
+                          : IconButton(
+                        icon: const Icon(
+                          Icons.close,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          _searchController.clear();
+                          redoProvider.setSearchQuery('');
+                          FocusScope.of(context).unfocus();
+                        },
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: widget.primaryColor),
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: widget.primaryColor),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 24),
+                  ExpansionTile(
+                    initiallyExpanded: _isFilterExpanded,
+                    title: const Text(
+                      'Filter by Period',
+                      style: TextStyle(
+                        color: Colors.black87,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    trailing: Icon(
+                      _isFilterExpanded ? Icons.close : Icons.expand_more,
+                      color: widget.primaryColor,
+                    ),
+                    onExpansionChanged: (expanded) =>
+                        setState(() => _isFilterExpanded = expanded),
+                    children: [
+                      CheckboxListTile(
+                        title: const Text('All'),
+                        value: redoProvider.selectedFilters.length == TimePeriod.values.length,
+                        activeColor: widget.primaryColor,
+                        onChanged: (selected) {
+                          if (selected == true) {
+                            redoProvider.selectAllFilters();
+                          } else {
+                            redoProvider.clearFilters();
+                          }
+                        },
+                      ),
+                      ...TimePeriod.values.map((period) {
+                        final periodName = period == TimePeriod.none
+                            ? 'Todo'
+                            : _capitalize(period.toString().split('.').last);
+                        return CheckboxListTile(
+                          title: Text(periodName),
+                          value: redoProvider.selectedFilters.contains(period),
+                          activeColor: widget.primaryColor,
+                          onChanged: (selected) {
+                            redoProvider.toggleFilter(period);
+                          },
+                        );
+                      }).toList(),
+                    ],
+                  ),
+                  ExpansionTile(
+                    initiallyExpanded: _isPriorityFilterExpanded,
+                    title: const Text(
+                      'Filter by Priority',
+                      style: TextStyle(
+                        color: Colors.black87,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    trailing: Icon(
+                      _isPriorityFilterExpanded
+                          ? Icons.close
+                          : Icons.expand_more,
+                      color: widget.primaryColor,
+                    ),
+                    onExpansionChanged: (expanded) =>
+                        setState(() => _isPriorityFilterExpanded = expanded),
+                    children: [
+                      CheckboxListTile(
+                        title: const Text('All'),
+                        value: redoProvider.selectedPriorityFilters.length == 3,
+                        activeColor: widget.primaryColor,
+                        onChanged: (selected) {
+                          if (selected == true) {
+                            redoProvider.selectAllPriorityFilters();
+                          } else {
+                            redoProvider.clearPriorityFilters();
+                          }
+                        },
+                      ),
+                      ...[1, 2, 3].map((priority) {
+                        final romanNumeral =
+                        priority == 1 ? 'I' : priority == 2 ? 'II' : 'III';
+                        final text = priority == 1
+                            ? 'High'
+                            : priority == 2
+                            ? 'Medium'
+                            : 'Low';
+                        final priorityName = '($romanNumeral) $text';
+                        return CheckboxListTile(
+                          title: Text(priorityName),
+                          value: redoProvider.selectedPriorityFilters.contains(priority),
+                          activeColor: widget.primaryColor,
+                          onChanged: (selected) {
+                            redoProvider.togglePriorityFilter(priority);
+                          },
+                        );
+                      }).toList(),
+                    ],
+                  ),
+                  ExpansionTile(
+                    initiallyExpanded: _isSortExpanded,
+                    title: const Text(
+                      'Sort By',
+                      style: TextStyle(
+                        color: Colors.black87,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    trailing: Icon(
+                      _isSortExpanded ? Icons.close : Icons.expand_more,
+                      color: widget.primaryColor,
+                    ),
+                    onExpansionChanged: (expanded) =>
+                        setState(() => _isSortExpanded = expanded),
+                    children: [
+                      RadioListTile<String>(
+                        title: const Text('Manual Sort'),
+                        value: 'userSort',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                      RadioListTile<String>(
+                        title: const Text('Creation Date'),
+                        value: 'createdAt',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                      RadioListTile<String>(
+                        title: const Text('Priority (High to Low)'),
+                        value: 'priorityDesc',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                      RadioListTile<String>(
+                        title: const Text('Priority (Low to High)'),
+                        value: 'priorityAsc',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                      RadioListTile<String>(
+                        title: const Text('Streak Count (High to Low)'),
+                        value: 'streakDesc',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                      RadioListTile<String>(
+                        title: const Text('Streak Count (Low to High)'),
+                        value: 'streakAsc',
+                        groupValue: redoProvider.sortBy,
+                        activeColor: widget.primaryColor,
+                        onChanged: (value) {
+                          if (value != null) redoProvider.setSortBy(value);
+                        },
+                      ),
+                    ],
+                  ),
+                  CheckboxListTile(
+                    title: const Text('Show Completed'),
+                    value: redoProvider.showCompleted,
+                    activeColor: widget.primaryColor,
+                    onChanged: (value) {
+                      redoProvider.toggleShowCompleted();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _showAddRedoBottomSheet,
+        backgroundColor: widget.primaryColor,
+        child: const Icon(Icons.add, color: Colors.white),
+        tooltip: 'Add new redo',
+      ),
+      body: SafeArea(
+        bottom: true,
+        child: Column(
+          children: [
+            // Banner Ad Container
+            if (_isBannerAdLoaded && _bannerAd != null)
+              Container(
+                width: double.infinity,
+                height: _bannerAd!.size.height.toDouble(),
+                color: Colors.transparent,
+                alignment: Alignment.center,
+                child: AdWidget(ad: _bannerAd!),
+              )
+            else
+              // Placeholder with the same height as the banner ad
+              SizedBox(
+                height: AdSize.banner.height.toDouble(),
+                width: double.infinity,
+              ),
+            Expanded(
+              child: GradientBackground(
+                primaryColor: widget.primaryColor,
+                child: groupedRedos.values.every((list) => list.isEmpty)
+                    ? const Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: Text(
+                            'No results found',
+                            style: TextStyle(fontSize: 18, color: Colors.black54),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  : ListView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: horizontalPadding,
+                        vertical: verticalPadding,
+                      ).copyWith(
+                        bottom: 80.0,
+                      ),
+                      children: groupedRedos.entries.map((entry) {
+                        final period = entry.key;
+                        final redos = entry.value;
+                        if (redos.isEmpty) return const SizedBox.shrink();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                              child: Text(
+                                period.listDisplayName,
+                                style: const TextStyle(
+                                  color: Colors.black87,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            HoldToReorderList(
+                              children: redos.map((redo) {
+                                final redoIndex = redos.indexOf(redo);
+                                return KeyedSubtree(
+                                  key: Key(redo.id),
+                                  child: TaskCard(
+                                    redo: redo,
+                                    onToggle: () => _toggleRedo(redo.id),
+                                    onDelete: () => _confirmDelete(redo.id),
+                                    onEdit: (newTitle, newPeriod, newPriority, {enableStreak = false}) => 
+                                      _editRedo(redo.id, newTitle, newPeriod, newPriority, enableStreak: enableStreak),
+                                  ),
+                                );
+                              }).toList(),
+                              onReorder: (oldIndex, newIndex, period) {
+                                Provider.of<RedoProvider>(context, listen: false)
+                                    .reorderRedos(oldIndex, newIndex, period);
+                              },
+                              period: period,
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                            ),
+                          ],
+                        );
+                      }).toList(),
+                    ),
+            ),
+          ),
+        ],
+      ),
+    )
+    );
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _bannerAd?.dispose();
+    super.dispose();
+    super.dispose();
+  }
+}

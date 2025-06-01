@@ -14,6 +14,7 @@ import '../widgets/gradient_background.dart';
 import 'dart:math' as math;
 import '../widgets/hold_to_reorder_list.dart';
 import 'package:flutter/services.dart';
+import 'welcome_dialog.dart';
 
 class RedoHomePage extends StatefulWidget {
   final SettingsService settingsService;
@@ -47,6 +48,11 @@ class _RedoHomePageState extends State<RedoHomePage> {
   @override
   void initState() {
     super.initState();
+    // Show welcome dialog on first launch
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      WelcomeDialog.show(context);
+    });
+    
     _searchController.addListener(() {
       Provider.of<RedoProvider>(context, listen: false)
           .setSearchQuery(_searchController.text.toLowerCase());

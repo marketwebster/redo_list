@@ -34,7 +34,10 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
   Future<void> _setDialogShown() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefKey, true);
+      final success = await prefs.setBool(_prefKey, true);
+      if (!success && mounted) {
+        throw Exception('Failed to save preference');
+      }
     } catch (e) {
       debugPrint('Error saving dialog preference: $e');
       rethrow;
@@ -79,9 +82,20 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 16),
-            // App icon
+            // App icon with error handling
             Center(
-              child: Image.asset('assets/images/app_icon.png', height: 100),
+              child: Image.asset(
+                'assets/images/app_icon.png',
+                height: 100,
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('Error loading app icon: $error');
+                  return Icon(
+                    Icons.check_circle_outline,
+                    size: 100,
+                    color: theme.colorScheme.primary,
+                  );
+                },
+              ),
             ),
             const SizedBox(height: 24),
             // Feature 1
@@ -113,11 +127,35 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: const EdgeInsets.only(left: 8, right: 24),
           onChanged: (value) async {
+            final newValue = value ?? false;
             setState(() {
-              _dontShowAgain = value ?? false;
+              _dontShowAgain = newValue;
             });
-            if (value == true) {
-              await _setDialogShown();
+            
+            if (newValue) {
+              try {
+                await _setDialogShown();
+              } catch (e) {
+                // Revert checkbox state on error
+                if (mounted) {
+                  setState(() {
+                    _dontShowAgain = false;
+                  });
+                }
+                // Show error to user
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: const Text('Failed to save preference'),
+                      behavior: SnackBarBehavior.floating,
+                      margin: const EdgeInsets.all(16),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                  );
+                }
+              }
             }
           },
         ),

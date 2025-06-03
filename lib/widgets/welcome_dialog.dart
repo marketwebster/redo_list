@@ -2,18 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class WelcomeDialog extends StatefulWidget {
-  const WelcomeDialog({super.key});
+  static const String _prefKey = 'welcomeDialogShown';
+  final bool initialDontShowAgain;
+  
+  const WelcomeDialog({
+    super.key,
+    required this.initialDontShowAgain,
+  });
 
   static Future<bool> shouldShowDialog() => _WelcomeDialogState.shouldShowDialog();
 
   static Future<void> show(BuildContext context) async {
-    final shouldShow = await shouldShowDialog();
-    if (shouldShow && context.mounted) {
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const WelcomeDialog(),
-      );
+    try {
+      final shouldShow = await shouldShowDialog();
+      if (!shouldShow || !context.mounted) return;
+      
+      // Load preference before showing dialog
+      final prefs = await SharedPreferences.getInstance();
+      final dontShowAgain = prefs.getBool(WelcomeDialog._prefKey) ?? false;
+      
+      if (context.mounted) {
+        await showDialog(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => WelcomeDialog(initialDontShowAgain: dontShowAgain),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error showing welcome dialog: $e');
+      // Optionally show error to user
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Failed to load welcome dialog')),
+        );
+      }
     }
   }
 
@@ -22,19 +44,28 @@ class WelcomeDialog extends StatefulWidget {
 }
 
 class _WelcomeDialogState extends State<WelcomeDialog> {
-  bool _dontShowAgain = false;
+  late bool _dontShowAgain;
 
-  static const String _prefKey = 'welcomeDialogShown';
+  @override
+  void initState() {
+    super.initState();
+    _dontShowAgain = widget.initialDontShowAgain;
+  }
 
   static Future<bool> shouldShowDialog() async {
-    final prefs = await SharedPreferences.getInstance();
-    return !(prefs.getBool(_prefKey) ?? false);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return !(prefs.getBool(WelcomeDialog._prefKey) ?? false);
+    } catch (e) {
+      debugPrint('Error checking if welcome dialog should show: $e');
+      return true; // Default to showing dialog on error
+    }
   }
 
   Future<void> _setDialogShown() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final success = await prefs.setBool(_prefKey, true);
+      final success = await prefs.setBool(WelcomeDialog._prefKey, true);
       if (!success && mounted) {
         throw Exception('Failed to save preference');
       }
@@ -44,24 +75,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
     }
   }
 
-  @override
-  void initState() {
-    super.initState();
-    _loadPreference();
-  }
 
-  Future<void> _loadPreference() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      if (mounted) {
-        setState(() {
-          _dontShowAgain = prefs.getBool(_prefKey) ?? false;
-        });
-      }
-    } catch (e) {
-      debugPrint('Error loading dialog preference: $e');
-    }
-  }
 
   @override
   Widget build(BuildContext context) {

@@ -6,11 +6,11 @@ class BottomSheetHeader extends StatelessWidget {
   final VoidCallback? onClose;
 
   const BottomSheetHeader({
-    Key? key,
+    super.key,
     required this.title,
     required this.backgroundColor,
     this.onClose,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -53,12 +53,12 @@ class GradientBottomSheet extends StatelessWidget {
   final bool showCloseButton;
 
   const GradientBottomSheet({
-    Key? key,
+    super.key,
     required this.title,
     required this.child,
     required this.primaryColor,
     this.showCloseButton = true,
-  }) : super(key: key);
+  });
 
   @override
   Widget build(BuildContext context) {

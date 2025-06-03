@@ -141,14 +141,13 @@ class _TaskFormState extends State<TaskForm> {
                 ),
                 dropdownColor: Colors.white,
                 style: TextStyle(color: widget.textColor),
-                items: TimePeriod.values
-                    .where((p) => p != TimePeriod.none)
-                    .map((period) {
-                  return DropdownMenuItem(
-                    value: period,
-                    child: Text(period.displayName),
-                  );
-                }).toList(),
+                items: [
+                  for (final period in TimePeriod.values.where((p) => p != TimePeriod.none))
+                    DropdownMenuItem(
+                      value: period,
+                      child: Text(period.displayName),
+                    ),
+                ],
                 onChanged: (value) {
                   if (value != null) {
                     widget.onPeriodChanged(value);

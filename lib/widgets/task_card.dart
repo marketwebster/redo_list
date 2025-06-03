@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_slidable/flutter_slidable.dart';
 import 'package:provider/provider.dart';
 import '../models/redo.dart';
-import '../providers/redo_provider.dart';
 import '../services/settings_service.dart';
 import 'task_form.dart';
 import 'streak_badge.dart';

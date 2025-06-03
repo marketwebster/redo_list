@@ -11,7 +11,6 @@ import '../widgets/task_card.dart';
 import '../widgets/settings_page.dart';
 import '../widgets/info_page.dart';
 import '../widgets/gradient_background.dart';
-import 'dart:math' as math;
 import '../widgets/hold_to_reorder_list.dart';
 import 'package:flutter/services.dart';
 import 'welcome_dialog.dart';
@@ -38,37 +37,35 @@ class _RedoHomePageState extends State<RedoHomePage> {
   bool _isFilterExpanded = false;
   bool _isPriorityFilterExpanded = false;
   bool _isSortExpanded = false;
-  int _priority = 2;
-  bool _enableStreak = false;
+  final int _priority = 2;
   BannerAd? _bannerAd;
   bool _isBannerAdLoaded = false;
-  String _searchQuery = '';
-  String _sortBy = '';
 
   @override
   void initState() {
     super.initState();
-    // Show welcome dialog on first launch
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      WelcomeDialog.show(context);
-    });
     
+    // Set up search controller listener
     _searchController.addListener(() {
-      Provider.of<RedoProvider>(context, listen: false)
-          .setSearchQuery(_searchController.text.toLowerCase());
+      if (mounted) {
+        Provider.of<RedoProvider>(context, listen: false)
+            .setSearchQuery(_searchController.text.toLowerCase());
+      }
     });
     
     // Initialize ads
-    _initializeAds().then((_) {
-      // Show interstitial ad after app is fully loaded and ads are initialized
-      if (mounted) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final adService = AdService();
-          adService.onAppOpened();
-        });
-      }
-    }).catchError((error) {
-      // Error initializing ads
+    _initializeAds();
+    
+    // Schedule post-frame callbacks
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      
+      // Show welcome dialog on first launch
+      WelcomeDialog.show(context);
+      
+      // Show interstitial ad after app is fully loaded
+      final adService = AdService();
+      adService.onAppOpened();
     });
   }
 
@@ -80,15 +77,15 @@ class _RedoHomePageState extends State<RedoHomePage> {
       // Wait a bit to ensure the ad view is ready
       await Future.delayed(const Duration(milliseconds: 100));
       
+      if (!mounted) return;
+      
       // Create and load banner ad
       final bannerAd = adService.createBannerAd(BannerAdListener(
         onAdLoaded: (ad) {
-          print('Banner ad loaded successfully');
-          if (mounted) {
-            setState(() {
-              _isBannerAdLoaded = true;
-            });
-          }
+          if (!mounted) return;
+          setState(() {
+            _isBannerAdLoaded = true;
+          });
         },
         onAdFailedToLoad: (ad, error) {
           // Failed to load banner ad
@@ -124,7 +121,6 @@ class _RedoHomePageState extends State<RedoHomePage> {
     final GlobalKey<FormState> formKey = GlobalKey<FormState>();
     TimePeriod selectedPeriod = _selectedPeriod;
     int selectedPriority = _priority;
-    bool enableStreak = _enableStreak;
 
     HapticFeedback.lightImpact();
     showModalBottomSheet(
@@ -271,11 +267,6 @@ class _RedoHomePageState extends State<RedoHomePage> {
     );
   }
 
-  String _capitalize(String text) {
-    if (text.isEmpty) return text;
-    return '${text[0].toUpperCase()}${text.substring(1)}';
-  }
-
   void _toggleRedo(String id) {
     Provider.of<RedoProvider>(context, listen: false).toggleRedo(id, context);
     ScaffoldMessenger.of(context).clearSnackBars();
@@ -295,25 +286,31 @@ class _RedoHomePageState extends State<RedoHomePage> {
     );
   }
 
-  void _confirmDelete(String id) async {
-    final deletedRedo = await Provider.of<RedoProvider>(context, listen: false).deleteRedo(id);
-    if (context.mounted) {
-      ScaffoldMessenger.of(context).hideCurrentSnackBar();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Task deleted!'),
-          backgroundColor: const Color(0xFFEF4444),
-          duration: const Duration(seconds: 4),
-          action: SnackBarAction(
-            label: 'Undo',
-            textColor: Colors.white,
-            onPressed: () {
-              Provider.of<RedoProvider>(context, listen: false).undoDelete(deletedRedo);
-            },
-          ),
+  Future<void> _confirmDelete(String id) async {
+    final provider = Provider.of<RedoProvider>(context, listen: false);
+    final deletedRedo = await provider.deleteRedo(id);
+    
+    if (!mounted) return;
+    
+    final scaffoldMessenger = ScaffoldMessenger.of(context);
+    scaffoldMessenger.hideCurrentSnackBar();
+    
+    scaffoldMessenger.showSnackBar(
+      SnackBar(
+        content: const Text('Task deleted!'),
+        backgroundColor: const Color(0xFFEF4444),
+        duration: const Duration(seconds: 4),
+        action: SnackBarAction(
+          label: 'Undo',
+          textColor: Colors.white,
+          onPressed: () {
+            if (mounted) {
+              provider.undoDelete(deletedRedo);
+            }
+          },
         ),
-      );
-    }
+      ),
+    );
   }
 
   void _editRedo(String id, String title, TimePeriod period, int priority, {bool enableStreak = false}) {
@@ -472,19 +469,16 @@ class _RedoHomePageState extends State<RedoHomePage> {
                           }
                         },
                       ),
-                      ...TimePeriod.values.map((period) {
-                        final periodName = period == TimePeriod.none
-                            ? 'Todo'
-                            : period.displayName;
-                        return CheckboxListTile(
-                          title: Text(periodName),
+                      ...TimePeriod.values.where((p) => p != TimePeriod.none).map((period) =>
+                        CheckboxListTile(
+                          title: Text(period.displayName),
                           value: redoProvider.selectedFilters.contains(period),
                           activeColor: widget.primaryColor,
                           onChanged: (selected) {
                             redoProvider.toggleFilter(period);
                           },
-                        );
-                      }).toList(),
+                        ),
+                      ),
                     ],
                   ),
                   ExpansionTile(
@@ -517,24 +511,19 @@ class _RedoHomePageState extends State<RedoHomePage> {
                           }
                         },
                       ),
-                      ...[1, 2, 3].map((priority) {
-                        final romanNumeral =
-                        priority == 1 ? 'I' : priority == 2 ? 'II' : 'III';
-                        final text = priority == 1
-                            ? 'High'
-                            : priority == 2
-                            ? 'Medium'
-                            : 'Low';
-                        final priorityName = '($romanNumeral) $text';
+                      ...List.generate(3, (index) {
+                        final priority = index + 1;
+                        final romanNumeral = priority == 1 ? 'I' : priority == 2 ? 'II' : 'III';
+                        final text = priority == 1 ? 'High' : priority == 2 ? 'Medium' : 'Low';
                         return CheckboxListTile(
-                          title: Text(priorityName),
+                          title: Text('($romanNumeral) $text'),
                           value: redoProvider.selectedPriorityFilters.contains(priority),
                           activeColor: widget.primaryColor,
                           onChanged: (selected) {
                             redoProvider.togglePriorityFilter(priority);
                           },
                         );
-                      }).toList(),
+                      }),
                     ],
                   ),
                   ExpansionTile(
@@ -626,8 +615,8 @@ class _RedoHomePageState extends State<RedoHomePage> {
       floatingActionButton: FloatingActionButton(
         onPressed: _showAddRedoBottomSheet,
         backgroundColor: widget.primaryColor,
-        child: const Icon(Icons.add, color: Colors.white),
         tooltip: 'Add new redo',
+        child: const Icon(Icons.add, color: Colors.white),
       ),
       body: SafeArea(
         bottom: true,
@@ -688,19 +677,6 @@ class _RedoHomePageState extends State<RedoHomePage> {
                               ),
                             ),
                             HoldToReorderList(
-                              children: redos.map((redo) {
-                                final redoIndex = redos.indexOf(redo);
-                                return KeyedSubtree(
-                                  key: Key(redo.id),
-                                  child: TaskCard(
-                                    redo: redo,
-                                    onToggle: () => _toggleRedo(redo.id),
-                                    onDelete: () => _confirmDelete(redo.id),
-                                    onEdit: (newTitle, newPeriod, newPriority, {enableStreak = false}) => 
-                                      _editRedo(redo.id, newTitle, newPeriod, newPriority, enableStreak: enableStreak),
-                                  ),
-                                );
-                              }).toList(),
                               onReorder: (oldIndex, newIndex, period) {
                                 Provider.of<RedoProvider>(context, listen: false)
                                     .reorderRedos(oldIndex, newIndex, period);
@@ -708,6 +684,19 @@ class _RedoHomePageState extends State<RedoHomePage> {
                               period: period,
                               shrinkWrap: true,
                               physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                for (final redo in redos)
+                                  KeyedSubtree(
+                                    key: Key(redo.id),
+                                    child: TaskCard(
+                                      redo: redo,
+                                      onToggle: () => _toggleRedo(redo.id),
+                                      onDelete: () => _confirmDelete(redo.id),
+                                      onEdit: (newTitle, newPeriod, newPriority, {enableStreak = false}) => 
+                                        _editRedo(redo.id, newTitle, newPeriod, newPriority, enableStreak: enableStreak),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ],
                         );

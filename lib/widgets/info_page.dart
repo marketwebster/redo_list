@@ -681,7 +681,7 @@ class InfoPage extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
                             Text(
-                              'To help support the development and maintenance of this app, advertisements may appear while using the app.',
+                              'Ads help us maintain and develop this app while keeping it free. You\'ll see just one daily interstitial ad and a small banner.',
                               style: TextStyle(
                                 color: Colors.black87,
                                 fontSize: 16.0,
@@ -689,7 +689,7 @@ class InfoPage extends StatelessWidget {
                             ),
                             SizedBox(height: 8.0),
                             Text(
-                              'Interstitial (full-page) ads may appear once per day, 5 seconds after opening the app. These ads will not appear during your first three uses of the app.',
+                              'Interstitial ads appear once per day, 5 seconds after opening the app. These ads are disabled for your first three uses.',
                               style: TextStyle(
                                 color: Colors.black87,
                                 fontSize: 16.0,
@@ -697,7 +697,7 @@ class InfoPage extends StatelessWidget {
                             ),
                             SizedBox(height: 8.0),
                             Text(
-                              'Banner ads may also appear at the top of the screen. These are small and always visible at the top of some screens.',
+                              'A small banner ad is always visible at the top of the screen. For an ad-free experience, upgrade to Pro anytime in the app settings.',
                               style: TextStyle(
                                 color: Colors.black87,
                                 fontSize: 16.0,

@@ -373,6 +373,7 @@ class _RedoHomePageState extends State<RedoHomePage> {
         ],
       ),
       drawer: Drawer(
+        width: isLargeScreen ? MediaQuery.of(context).size.width * 0.4 : null, // 40% of screen width on large screens
         backgroundColor: Colors.white,
         child: ListView(
           padding: EdgeInsets.zero,
@@ -474,7 +475,7 @@ class _RedoHomePageState extends State<RedoHomePage> {
                       ...TimePeriod.values.map((period) {
                         final periodName = period == TimePeriod.none
                             ? 'Todo'
-                            : _capitalize(period.toString().split('.').last);
+                            : period.displayName;
                         return CheckboxListTile(
                           title: Text(periodName),
                           value: redoProvider.selectedFilters.contains(period),
@@ -724,7 +725,6 @@ class _RedoHomePageState extends State<RedoHomePage> {
   void dispose() {
     _searchController.dispose();
     _bannerAd?.dispose();
-    super.dispose();
     super.dispose();
   }
 }

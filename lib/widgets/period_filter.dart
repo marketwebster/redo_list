@@ -39,7 +39,7 @@ child: Text('Quarterly'),
 ),
 const PopupMenuItem<TimePeriod>(
 value: TimePeriod.halfYearly,
-child: Text('Half Yearly'),
+child: Text('Half-Yearly'),
 ),
 const PopupMenuItem<TimePeriod>(
 value: TimePeriod.yearly,

@@ -1,8 +1,28 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-class WelcomeDialog extends StatelessWidget {
+class WelcomeDialog extends StatefulWidget {
   const WelcomeDialog({super.key});
+
+  static Future<bool> shouldShowDialog() => _WelcomeDialogState.shouldShowDialog();
+
+  static Future<void> show(BuildContext context) async {
+    final shouldShow = await shouldShowDialog();
+    if (shouldShow && context.mounted) {
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const WelcomeDialog(),
+      );
+    }
+  }
+
+  @override
+  State<WelcomeDialog> createState() => _WelcomeDialogState();
+}
+
+class _WelcomeDialogState extends State<WelcomeDialog> {
+  bool _dontShowAgain = false;
 
   static const String _prefKey = 'welcomeDialogShown';
 
@@ -11,9 +31,33 @@ class WelcomeDialog extends StatelessWidget {
     return !(prefs.getBool(_prefKey) ?? false);
   }
 
-  static Future<void> setDialogShown() async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefKey, true);
+  Future<void> _setDialogShown() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey, true);
+    } catch (e) {
+      debugPrint('Error saving dialog preference: $e');
+      rethrow;
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPreference();
+  }
+
+  Future<void> _loadPreference() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (mounted) {
+        setState(() {
+          _dontShowAgain = prefs.getBool(_prefKey) ?? false;
+        });
+      }
+    } catch (e) {
+      debugPrint('Error loading dialog preference: $e');
+    }
   }
 
   @override
@@ -65,12 +109,15 @@ class WelcomeDialog extends StatelessWidget {
       actions: [
         CheckboxListTile(
           title: const Text('Don\'t show this again'),
-          value: false,
+          value: _dontShowAgain,
           controlAffinity: ListTileControlAffinity.leading,
           contentPadding: const EdgeInsets.only(left: 8, right: 24),
-          onChanged: (value) {
+          onChanged: (value) async {
+            setState(() {
+              _dontShowAgain = value ?? false;
+            });
             if (value == true) {
-              setDialogShown();
+              await _setDialogShown();
             }
           },
         ),
@@ -117,14 +164,5 @@ class WelcomeDialog extends StatelessWidget {
     );
   }
 
-  static Future<void> show(BuildContext context) async {
-    final shouldShow = await shouldShowDialog();
-    if (shouldShow && context.mounted) {
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const WelcomeDialog(),
-      );
-    }
-  }
+
 }

@@ -68,7 +68,7 @@ class _RedoHomePageState extends State<RedoHomePage> {
         });
       }
     }).catchError((error) {
-      print('Error initializing ads: $error');
+      // Error initializing ads
     });
   }
 
@@ -91,7 +91,7 @@ class _RedoHomePageState extends State<RedoHomePage> {
           }
         },
         onAdFailedToLoad: (ad, error) {
-          print('Failed to load banner ad: $error');
+          // Failed to load banner ad
           ad.dispose();
           if (mounted) {
             setState(() {
@@ -100,8 +100,8 @@ class _RedoHomePageState extends State<RedoHomePage> {
             });
           }
         },
-        onAdOpened: (ad) => print('Banner ad opened'),
-        onAdClosed: (ad) => print('Banner ad closed'),
+        onAdOpened: (ad) {},
+        onAdClosed: (ad) {},
       ));
       
       if (bannerAd != null) {
@@ -112,10 +112,10 @@ class _RedoHomePageState extends State<RedoHomePage> {
         }
         bannerAd.load();
       } else {
-        print('Failed to create banner ad');
+        // Failed to create banner ad
       }
     } catch (e) {
-      print('Error initializing ads: $e');
+      // Error initializing ads
     }
   }
 

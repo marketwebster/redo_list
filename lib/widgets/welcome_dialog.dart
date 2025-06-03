@@ -85,24 +85,24 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
             ),
             const SizedBox(height: 24),
             // Feature 1
-            _buildSectionTitle('🔄 Flexible Task Management'),
-            _buildBulletPoint('Custom reset periods for tasks'),
-            _buildBulletPoint('Rank tasks by importance'),
+            _buildSectionTitle('🔄 Flexible Task Management', theme),
+            _buildBulletPoint('Custom reset periods for tasks.', theme),
+            _buildBulletPoint('Rank tasks by importance.', theme),
             const SizedBox(height: 16),
             // Feature 2
-            _buildSectionTitle('⚡ Track Your Progress'),
-            _buildBulletPoint('Build and maintain streaks'),
-            _buildBulletPoint('Perfect for building habits'),
+            _buildSectionTitle('⚡ Track Your Progress', theme),
+            _buildBulletPoint('Build and maintain streaks.', theme),
+            _buildBulletPoint('Perfect for building habits.', theme),
             const SizedBox(height: 16),
             // Feature 3
-            _buildSectionTitle('🎨 Customize Your View'),
-            _buildBulletPoint('Swipe to edit/delete'),
-            _buildBulletPoint('Personalizable task display'),
+            _buildSectionTitle('🎨 Customize Your View', theme),
+            _buildBulletPoint('Personalizable task display.', theme),
+            _buildBulletPoint('Swipe to edit/delete & hold to reorder.', theme),
             const SizedBox(height: 16),
             // Feature 4
-            _buildSectionTitle('📤 Share & Organize'),
-            _buildBulletPoint('Export your custom views'),
-            _buildBulletPoint('Perfect for work and personal use'),
+            _buildSectionTitle('📤 Share & Organize', theme),
+            _buildBulletPoint('Export your custom views.', theme),
+            _buildBulletPoint('Perfect for work and personal use.', theme),
           ],
         ),
       ),
@@ -129,34 +129,34 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
     );
   }
 
-  Widget _buildSectionTitle(String text) {
+  Widget _buildSectionTitle(String text, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8.0, top: 4.0),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.w600,
-          color: Colors.blue,
+          color: theme.colorScheme.primary,
         ),
       ),
     );
   }
 
-  Widget _buildBulletPoint(String text) {
+  Widget _buildBulletPoint(String text, ThemeData theme) {
     return Padding(
       padding: const EdgeInsets.only(left: 8.0, bottom: 6.0),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             '• ',
-            style: TextStyle(fontSize: 16, color: Colors.blue, height: 1.4),
+            style: TextStyle(fontSize: 16, color: theme.colorScheme.primary, height: 1.4),
           ),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(fontSize: 14, height: 1.4, color: Colors.black87),
+              style: TextStyle(fontSize: 14, height: 1.4, color: theme.colorScheme.onSurface),
             ),
           ),
         ],

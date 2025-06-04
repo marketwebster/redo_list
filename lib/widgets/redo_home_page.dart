@@ -14,6 +14,7 @@ import '../widgets/gradient_background.dart';
 import '../widgets/hold_to_reorder_list.dart';
 import 'package:flutter/services.dart';
 import 'welcome_dialog.dart';
+import '../utils/sound_utils.dart';
 
 class RedoHomePage extends StatefulWidget {
   final SettingsService settingsService;
@@ -116,7 +117,10 @@ class _RedoHomePageState extends State<RedoHomePage> {
     }
   }
 
-  void _showAddRedoBottomSheet() {
+  Future<void> _showAddRedoBottomSheet() async {
+    await SoundUtils.playTapSound();
+    if (!mounted) return;
+  
     final TextEditingController titleController = TextEditingController();
     final GlobalKey<FormState> formKey = GlobalKey<FormState>();
     TimePeriod selectedPeriod = _selectedPeriod;
@@ -185,7 +189,10 @@ class _RedoHomePageState extends State<RedoHomePage> {
     );
   }
 
-  void _showMenu(BuildContext context) {
+  Future<void> _showMenu(BuildContext context) async {
+    await SoundUtils.playTapSound();
+    if (!mounted) return;
+    
     final lightVariant = Color.lerp(widget.primaryColor, Colors.white, 0.8)!;
     HapticFeedback.lightImpact();
     showModalBottomSheet(
@@ -229,9 +236,12 @@ class _RedoHomePageState extends State<RedoHomePage> {
               ListTile(
                 leading: Icon(Icons.settings, color: widget.primaryColor),
                 title: const Text('Settings'),
-                onTap: () {
+                onTap: () async {
+                  await SoundUtils.playTapSound();
+                  if (!mounted) return;
                   Navigator.pop(context);
                   HapticFeedback.lightImpact();
+                  if (!mounted) return;
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -247,9 +257,12 @@ class _RedoHomePageState extends State<RedoHomePage> {
               ListTile(
                 leading: Icon(Icons.info, color: widget.primaryColor),
                 title: Text('Info', style: TextStyle(color: Colors.black87)),
-                onTap: () {
+                onTap: () async {
+                  await SoundUtils.playTapSound();
+                  if (!mounted) return;
                   Navigator.pop(context);
                   HapticFeedback.lightImpact();
+                  if (!mounted) return;
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -267,9 +280,15 @@ class _RedoHomePageState extends State<RedoHomePage> {
     );
   }
 
-  void _toggleRedo(String id) {
+  Future<void> _toggleRedo(String id) async {
+    await SoundUtils.playTapSound();
+    if (!mounted) return;
+    
     Provider.of<RedoProvider>(context, listen: false).toggleRedo(id, context);
     ScaffoldMessenger.of(context).clearSnackBars();
+    
+    if (!mounted) return;
+    
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -287,6 +306,9 @@ class _RedoHomePageState extends State<RedoHomePage> {
   }
 
   Future<void> _confirmDelete(String id) async {
+    await SoundUtils.playTapSound();
+    if (!mounted) return;
+    
     final provider = Provider.of<RedoProvider>(context, listen: false);
     final deletedRedo = await provider.deleteRedo(id);
     
@@ -303,7 +325,8 @@ class _RedoHomePageState extends State<RedoHomePage> {
         action: SnackBarAction(
           label: 'Undo',
           textColor: Colors.white,
-          onPressed: () {
+          onPressed: () async {
+            await SoundUtils.playTapSound();
             if (mounted) {
               provider.undoDelete(deletedRedo);
             }
@@ -313,7 +336,10 @@ class _RedoHomePageState extends State<RedoHomePage> {
     );
   }
 
-  void _editRedo(String id, String title, TimePeriod period, int priority, {bool enableStreak = false}) {
+  Future<void> _editRedo(String id, String title, TimePeriod period, int priority, {bool enableStreak = false}) async {
+    await SoundUtils.playTapSound();
+    if (!mounted) return;
+    
     Provider.of<RedoProvider>(context, listen: false).editRedo(
       id,
       title,
@@ -345,7 +371,11 @@ class _RedoHomePageState extends State<RedoHomePage> {
                 size: 28.0,
                 color: Colors.white,
               ),
-              onPressed: () => Scaffold.of(context).openDrawer(),
+              onPressed: () async {
+                await SoundUtils.playTapSound();
+                if (!mounted) return;
+                Scaffold.of(context).openDrawer();
+              },
               tooltip: 'Open filter options drawer',
             );
           },
@@ -356,7 +386,11 @@ class _RedoHomePageState extends State<RedoHomePage> {
               Icons.share,
               color: Colors.white,
             ),
-            onPressed: () => Provider.of<RedoProvider>(context, listen: false).shareRedos(context),
+            onPressed: () async {
+              await SoundUtils.playTapSound();
+              if (!mounted) return;
+              Provider.of<RedoProvider>(context, listen: false).shareRedos(context);
+            },
             tooltip: 'Share Redos',
           ),
           IconButton(
@@ -364,7 +398,9 @@ class _RedoHomePageState extends State<RedoHomePage> {
               Icons.menu,
               color: Colors.white,
             ),
-            onPressed: () => _showMenu(context),
+            onPressed: () async {
+              await _showMenu(context);
+            },
             tooltip: 'Open menu',
           ),
         ],
@@ -613,7 +649,10 @@ class _RedoHomePageState extends State<RedoHomePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _showAddRedoBottomSheet,
+        onPressed: () async {
+          await SoundUtils.playTapSound();
+          _showAddRedoBottomSheet();
+        },
         backgroundColor: widget.primaryColor,
         tooltip: 'Add new redo',
         child: const Icon(Icons.add, color: Colors.white),

@@ -299,7 +299,7 @@ class _RedoHomePageState extends State<RedoHomePage> {
       SnackBar(
         content: const Text('Task deleted!'),
         backgroundColor: const Color(0xFFEF4444),
-        duration: const Duration(seconds: 4),
+        duration: const Duration(seconds: 3),
         action: SnackBarAction(
           label: 'Undo',
           textColor: Colors.white,

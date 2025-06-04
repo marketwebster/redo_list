@@ -78,24 +78,37 @@ class SettingsPage extends StatelessWidget {
                   inactiveTrackColor: Colors.grey[200],
                 ),
                 const SizedBox(height: 16.0),
-                ListTile(
-                  title: const Text('Daily Start Time'),
-                  subtitle: const Text('Time when daily tasks reset'),
-                  trailing: Text(_formatTimeTo12Hour(settings.dailyStartTime)),
-                  onTap: () async {
-                    final TimeOfDay? time = await showTimePicker(
-                      context: context,
-                      initialTime: TimeOfDay(
-                        hour: int.parse(settings.dailyStartTime.split(':')[0]),
-                        minute: int.parse(settings.dailyStartTime.split(':')[1]),
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                  ),
+                  child: ListTile(
+                    title: const Text('Daily Start Time'),
+                    subtitle: const Text('Time when daily tasks reset'),
+                    trailing: Container(
+                      width: 85, // Slightly wider to accommodate the time
+                      alignment: Alignment.centerRight,
+                      padding: const EdgeInsets.only(right: 5), // Add 5px right padding
+                      child: Text(
+                        _formatTimeTo12Hour(settings.dailyStartTime),
+                        style: const TextStyle(fontSize: 16, color: Colors.black87),
                       ),
-                    );
-                    if (time != null) {
-                      final formattedTime =
-                          '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-                      await settings.setDailyStartTime(formattedTime);
-                    }
-                  },
+                    ),
+                    onTap: () async {
+                      final TimeOfDay? time = await showTimePicker(
+                        context: context,
+                        initialTime: TimeOfDay(
+                          hour: int.parse(settings.dailyStartTime.split(':')[0]),
+                          minute: int.parse(settings.dailyStartTime.split(':')[1]),
+                        ),
+                      );
+                      if (time != null) {
+                        final formattedTime =
+                            '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+                        await settings.setDailyStartTime(formattedTime);
+                      }
+                    },
+                  ),
                 ),
                 const SizedBox(height: 16.0),
                 ListTile(

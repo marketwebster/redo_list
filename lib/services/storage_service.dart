@@ -16,13 +16,13 @@ class StorageService {
     // Initialize database in default database path
     final databasesPath = await getDatabasesPath();
     final dbPath = join(databasesPath, 'redo_list.db');
-    print('Initializing database at path: $dbPath');
+    // Initializing database
 
     return await openDatabase(
       dbPath,
       version: 8, // Increased version to add lastCheckedTime column
       onCreate: (db, version) async {
-        print('Creating database table: $_tableName');
+        // Creating database table
         await db.execute('''
           CREATE TABLE IF NOT EXISTS redos (
             id TEXT PRIMARY KEY,
@@ -42,21 +42,21 @@ class StorageService {
         ''');
       },
       onUpgrade: (db, oldVersion, newVersion) async {
-        print('Upgrading database from version $oldVersion to $newVersion');
+        // Upgrading database
         if (oldVersion < 2) {
           try {
             await db.execute('ALTER TABLE $_tableName ADD COLUMN priority INTEGER DEFAULT 2');
-            print('Added priority column to $_tableName');
+            // Added priority column
           } catch (e) {
-            print('Error adding priority column: $e');
+            // Error adding priority column
           }
         }
         if (oldVersion < 3) {
           try {
             await db.execute('ALTER TABLE $_tableName ADD COLUMN "order" INTEGER DEFAULT 0');
-            print('Added order column to $_tableName');
+            // Added order column
           } catch (e) {
-            print('Error adding order column: $e');
+            // Error adding order column
           }
         }
         if (oldVersion < 4) {
@@ -65,9 +65,9 @@ class StorageService {
             await db.execute('ALTER TABLE $_tableName ADD COLUMN streakCount INTEGER DEFAULT 0');
             await db.execute('ALTER TABLE $_tableName ADD COLUMN lastCompleted TEXT');
             await db.execute('ALTER TABLE $_tableName ADD COLUMN streakIcon TEXT DEFAULT "StreakIcon.bolt"');
-            print('Added streak columns to $_tableName');
+            // Added streak columns
           } catch (e) {
-            print('Error adding streak columns: $e');
+            // Error adding streak columns
           }
         }
         if (oldVersion < 5) {
@@ -134,14 +134,14 @@ class StorageService {
                 // Insert into new table
                 await db.insert(_tableName, oldRedo);
               } catch (e) {
-                print('Error migrating record ${oldRedo['id']}: $e');
+                // Error migrating record
               }
             }
             
             await db.execute('DROP TABLE IF EXISTS ${_tableName}_old');
-            print('Successfully migrated data to new table schema');
+            // Successfully migrated data to new table schema
           } catch (e) {
-            print('Error during version 5 migration: $e');
+            // Error during version 5 migration
           }
         }
         
@@ -149,9 +149,9 @@ class StorageService {
           try {
             // Add lastSavedTime column if it doesn't exist
             await db.execute('ALTER TABLE $_tableName ADD COLUMN lastSavedTime TEXT');
-            print('Added lastSavedTime column to $_tableName');
+            // Added lastSavedTime column
           } catch (e) {
-            print('Error adding lastSavedTime column: $e');
+            // Error adding lastSavedTime column
           }
         }
         
@@ -159,9 +159,9 @@ class StorageService {
           try {
             // Ensure lastSavedTime column exists (for any stragglers)
             await db.execute('ALTER TABLE $_tableName ADD COLUMN IF NOT EXISTS lastSavedTime TEXT');
-            print('Verified lastSavedTime column in $_tableName');
+            // Verified lastSavedTime column
           } catch (e) {
-            print('Error verifying lastSavedTime column: $e');
+            // Error verifying lastSavedTime column
           }
         }
 
@@ -169,9 +169,9 @@ class StorageService {
           try {
             // Add lastCheckedTime column
             await db.execute('ALTER TABLE $_tableName ADD COLUMN lastCheckedTime TEXT');
-            print('Added lastCheckedTime column to $_tableName');
+            // Added lastCheckedTime column
           } catch (e) {
-            print('Error adding lastCheckedTime column: $e');
+            // Error adding lastCheckedTime column
           }
         }
       },
@@ -199,7 +199,7 @@ class StorageService {
       print('Successfully loaded ${redos.length} redos');
       return redos;
     } catch (e) {
-      print('Error loading redos: $e');
+      // Error loading redos
       rethrow;
     }
   }
@@ -243,13 +243,12 @@ class StorageService {
         whereArgs: [redo.id],
       );
       if (savedRedo.isNotEmpty) {
-        print('Verified redo exists in database: ${redo.id}');
+        // Verified redo exists in database
       } else {
-        print('WARNING: Redo ${redo.id} not found after save attempt!');
+        // Warning: Redo not found after save attempt
       }
     } catch (e, stackTrace) {
-      print('Error saving redo: $e');
-      print('Stack trace: $stackTrace');
+      // Error saving redo
       rethrow;
     }
   }
@@ -271,26 +270,16 @@ class StorageService {
   }
 
   // Helper method to debug database contents
-  Future<void> debugPrintAllRedos() async {
-    try {
-      final db = await database;
-      final List<Map<String, dynamic>> maps = await db.query(_tableName);
-      print('===== DATABASE CONTENTS (${maps.length} records) =====');
-      for (var map in maps) {
-        print('Redo ID: ${map['id']}');
-        print('  title: ${map['title']}');
-        print('  period: ${map['period']}');
-        print('  order: ${map['order']}');
-        print('  isCompleted: ${map['isCompleted']}');
-        print('  priority: ${map['priority']}');
-        print('  streakCount: ${map['streakCount']}');
-        print('---');
-      }
-      print('=======================================');
-    } catch (e) {
-      print('Error printing redos: $e');
-    }
-  }
+  // Debug method to print all redos (commented out for production)
+  // Future<void> debugPrintAllRedos() async {
+  //   final db = await database;
+  //   try {
+  //     final List<Map<String, dynamic>> maps = await db.query(_tableName);
+  //     // Debug output removed for production
+  //   } catch (e) {
+  //     // Error handling removed for production
+  //   }
+  // }
 
   // Add method to force save all redos at once for consistency
   Future<void> saveAllRedos(List<Redo> redos) async {
@@ -298,8 +287,6 @@ class StorageService {
     final batch = db.batch();
     
     try {
-      print('Saving ${redos.length} redos in batch');
-      
       // First delete all existing records
       batch.delete(_tableName);
       
@@ -312,7 +299,7 @@ class StorageService {
       final results = await batch.commit();
       print('Batch save completed. Results: $results');
     } catch (e) {
-      print('Error in batch save: $e');
+      // Error in batch save
       rethrow;
     }
   }

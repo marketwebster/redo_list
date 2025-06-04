@@ -7,7 +7,6 @@ import 'providers/redo_provider.dart';
 import 'providers/theme_provider.dart';
 import 'widgets/redo_home_page.dart';
 import 'widgets/splash_screen.dart';
-import 'services/ad_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,12 +93,13 @@ class MyApp extends StatelessWidget {
               home: redoProvider.isLoading
                   ? const SplashScreen()
                   : RedoHomePage(
-                settingsService: settingsService,
-                onColorThemeChanged: (color) {
-                  context.read<ThemeProvider>().setColorTheme(color);
-                },
-                primaryColor: primaryColor,
-              ),
+                      settingsService: settingsService,
+                      primaryColor: primaryColor,
+                      key: const Key('redo_home_page'),
+                      onColorThemeChanged: (color) {
+                        context.read<ThemeProvider>().setColorTheme(color);
+                      },
+                    ),
             );
           } catch (e, stackTrace) {
             // Log error and show fallback UI

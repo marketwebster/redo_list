@@ -50,30 +50,19 @@ class RedoProvider with ChangeNotifier {
       _isLoading = true;
       notifyListeners();
 
-      print('Loading redos from storage service...');
       _redos = await _storageService.loadRedos();
-      print('Successfully loaded ${_redos.length} redos from storage');
-
       await checkAndResetPeriods();
-
-      if (_redos.isNotEmpty) {
-        print('Sample first redo: id=${_redos.first.id}, title=${_redos.first.title}, userOrder=${_redos.first.userOrder}');
-        print('Sample periods: ${_redos.map((r) => r.period.toString()).take(3).join(', ')}');
-      }
-
+      
       _redos.sort((a, b) {
         int periodCompare = a.period.index.compareTo(b.period.index);
         if (periodCompare != 0) return periodCompare;
         return a.userOrder.compareTo(b.userOrder);
       });
 
-      await _storageService.debugPrintAllRedos();
-
       _isLoading = false;
       notifyListeners();
     } catch (e, stackTrace) {
-      print('ERROR loading redos: $e');
-      print('Stack trace: $stackTrace');
+      // Error loading redos
 
       _redos = [];
       _isLoading = false;
@@ -246,6 +235,13 @@ class RedoProvider with ChangeNotifier {
       final wasCompleted = originalRedo.isCompleted;
       final newIsCompleted = !originalRedo.isCompleted;
       print('Task "${originalRedo.title}" - wasCompleted: $wasCompleted, newIsCompleted: $newIsCompleted');
+      
+      // Add haptic feedback
+      if (newIsCompleted) {
+        HapticFeedback.mediumImpact();
+      } else {
+        HapticFeedback.lightImpact();
+      }
       
       // Calculate new streak count
       int newStreakCount = originalRedo.streakCount;

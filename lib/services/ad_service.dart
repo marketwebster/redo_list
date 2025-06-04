@@ -28,12 +28,12 @@ class AdService {
       await MobileAds.instance.initialize();
       await _loadLastInterstitialShown();
       await _incrementAppOpenCount();
-      _loadInterstitialAd().catchError((error) {
-        print('Error loading interstitial ad during initialization: $error');
+      _loadInterstitialAd().catchError((_) {
+        // Error loading interstitial ad during initialization
       });
       _isInitialized = true;
     } catch (e) {
-      print('Error initializing ads: $e');
+      // Error initializing ads
       // Continue without ads if initialization fails
     }
   }
@@ -107,14 +107,14 @@ class AdService {
             // Retry after a delay
             Future.delayed(const Duration(seconds: 30), () {
               _loadInterstitialAd().catchError((error) {
-                print('Error in delayed retry of _loadInterstitialAd: $error');
+                // Error in delayed retry of _loadInterstitialAd
               });
             });
           },
         ),
       );
     } catch (e) {
-      print('Error loading interstitial ad: $e');
+      // Error loading interstitial ad
       _interstitialAd = null;
       _isInterstitialLoading = false;
       // Retry after a delay
@@ -175,40 +175,40 @@ class AdService {
     // Show ad after 5 seconds
     Future.delayed(const Duration(seconds: 5), () {
       showInterstitialAd().catchError((error) {
-        print('Error showing interstitial ad: $error');
+        // Error showing interstitial ad
       });
     });
   }
 
   BannerAd? createBannerAd(BannerAdListener? listener) {
     if (!_isInitialized) {
-      print('AdService not initialized when creating banner ad');
+      // AdService not initialized when creating banner ad
       return null;
     }
     
     try {
-      print('Creating banner ad...');
+      // Creating banner ad
       final bannerAd = BannerAd(
         adUnitId: _bannerAdUnitId,
         size: AdSize.banner,
         request: const AdRequest(),
         listener: listener ?? BannerAdListener(
           onAdLoaded: (ad) {
-            print('Banner ad loaded');
+            // Banner ad loaded
           },
           onAdFailedToLoad: (ad, error) {
-            print('Banner ad failed to load: $error');
+            // Banner ad failed to load
             ad.dispose();
           },
-          onAdOpened: (ad) => print('Banner ad opened'),
-          onAdClosed: (ad) => print('Banner ad closed'),
+          onAdOpened: (ad) {},
+          onAdClosed: (ad) {},
         ),
       );
       
       bannerAd.load();
       return bannerAd;
     } catch (e) {
-      print('Error creating banner ad: $e');
+      // Error creating banner ad
       return null;
     }
   }

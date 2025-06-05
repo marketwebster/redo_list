@@ -181,9 +181,7 @@ class StorageService {
   Future<List<Redo>> loadRedos() async {
     try {
       final db = await database;
-      print('Loading redos from database');
       final List<Map<String, dynamic>> maps = await db.query(_tableName);
-      print('Found ${maps.length} redos in database');
       
       final redos = <Redo>[];
       for (var map in maps) {
@@ -191,12 +189,11 @@ class StorageService {
           final redo = Redo.fromJson(map);
           redos.add(redo);
         } catch (e) {
-          print('Error parsing Redo from JSON: $e');
-          print('Problematic JSON: $map');
+          // Error parsing Redo from JSON
+          // Problematic JSON: map
         }
       }
       
-      print('Successfully loaded ${redos.length} redos');
       return redos;
     } catch (e) {
       // Error loading redos

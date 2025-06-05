@@ -67,7 +67,6 @@ class AdService {
     if (_isInterstitialLoading) return;
     
     _isInterstitialLoading = true;
-    print('Loading interstitial ad...');
     
     try {
       await InterstitialAd.load(
@@ -75,108 +74,93 @@ class AdService {
         request: const AdRequest(),
         adLoadCallback: InterstitialAdLoadCallback(
           onAdLoaded: (ad) {
-            print('Interstitial ad loaded');
             _interstitialAd = ad;
             _isInterstitialLoading = false;
             
             // Set up full screen content callbacks
             _interstitialAd!.fullScreenContentCallback = FullScreenContentCallback(
               onAdDismissedFullScreenContent: (ad) {
-                print('Ad dismissed');
                 _interstitialAd?.dispose();
                 _interstitialAd = null;
                 // Pre-load the next ad
-                _loadInterstitialAd().catchError((error) {
-                  print('Error pre-loading next ad: $error');
+                _loadInterstitialAd().catchError((_) {
+                  // Error pre-loading next ad
                 });
               },
-              onAdFailedToShowFullScreenContent: (ad, error) {
-                print('Failed to show ad: $error');
+              onAdFailedToShowFullScreenContent: (ad, _) {
                 ad.dispose();
                 _interstitialAd = null;
-                _loadInterstitialAd().catchError((error) {
-                  print('Error loading next ad after failure: $error');
+                _loadInterstitialAd().catchError((_) {
+                  // Error loading next ad after failure
                 });
               },
             );
           },
-          onAdFailedToLoad: (error) {
-            print('Interstitial ad failed to load: $error');
+          onAdFailedToLoad: (_) {
             _interstitialAd = null;
             _isInterstitialLoading = false;
             // Retry after a delay
             Future.delayed(const Duration(seconds: 30), () {
-              _loadInterstitialAd().catchError((error) {
+              _loadInterstitialAd().catchError((_) {
                 // Error in delayed retry of _loadInterstitialAd
               });
             });
           },
         ),
       );
-    } catch (e) {
+    } catch (_) {
       // Error loading interstitial ad
       _interstitialAd = null;
       _isInterstitialLoading = false;
       // Retry after a delay
       Future.delayed(const Duration(seconds: 30), () {
-        _loadInterstitialAd().catchError((error) {
-          print('Error in delayed retry of _loadInterstitialAd: $error');
+        _loadInterstitialAd().catchError((_) {
+          // Error in delayed retry of _loadInterstitialAd
         });
       });
     }
   }
 
   Future<void> showInterstitialAd() async {
-    print('Attempting to show interstitial ad...');
-    
     if (!_isInitialized) {
-      print('AdService not initialized yet');
       await initialize();
     }
 
     final appOpenCount = await _getAppOpenCount();
-    print('App open count: $appOpenCount');
     
     if (appOpenCount <= 3) {
-      print('Skipping ad - first 3 opens');
       return; // Don't show ads for first three opens
     }
 
     final now = DateTime.now();
     if (_lastInterstitialShown != null) {
       final difference = now.difference(_lastInterstitialShown!);
-      print('Last ad shown: ${_lastInterstitialShown}, ${difference.inHours} hours ago');
       
       if (difference.inHours < 24) {
-        print('Skipping ad - shown in last 24 hours');
         return; // Only show once per day
       }
     }
 
     if (_interstitialAd == null) {
-      print('No ad loaded, loading now...');
       await _loadInterstitialAd();
       return;
     }
 
     try {
-      print('Showing interstitial ad...');
       _interstitialAd!.show();
       _lastInterstitialShown = now;
       await _saveLastInterstitialShown();
-    } catch (e) {
-      print('Error showing ad: $e');
+    } catch (_) {
+      // Error showing ad
     }
   }
   
-  // Call this method when the app is opened
-  void onAppOpened() {
-    print('App opened, checking for interstitial ad...');
-    // Show ad after 5 seconds
-    Future.delayed(const Duration(seconds: 5), () {
-      showInterstitialAd().catchError((error) {
-        // Error showing interstitial ad
-      });
+  // Show interstitial ad after a delay
+  Future<void> showInterstitialAdAfterDelay() async {
+    // Wait for 5 seconds after the screen is loaded
+    await Future.delayed(const Duration(seconds: 5));
+    await showInterstitialAd().catchError((_) {
+      // Error showing interstitial ad
     });
   }
 

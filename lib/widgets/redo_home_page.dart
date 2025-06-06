@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:google_mobile_ads/google_mobile_ads.dart';
@@ -41,6 +43,9 @@ class _RedoHomePageState extends State<RedoHomePage> {
   final int _priority = 2;
   BannerAd? _bannerAd;
   bool _isBannerAdLoaded = false;
+  bool _hasShownAdInThisBuild = false;
+  Timer? _periodicCheckTimer;
+  Timer? _midnightCheckTimer;
 
   @override
   void initState() {
@@ -58,16 +63,123 @@ class _RedoHomePageState extends State<RedoHomePage> {
     _initializeAds();
     
     // Schedule post-frame callbacks
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!mounted) return;
+      
+      // Check for streak resets on app start
+      await _checkAndHandleStreakResets();
       
       // Show welcome dialog on first launch
       WelcomeDialog.show(context);
       
-      // Show interstitial ad after app is fully loaded
-      final adService = AdService();
-      adService.onAppOpened();
+      // Set up periodic check for streak resets
+      _setupPeriodicStreakCheck();
     });
+  }
+  
+  // Set up a periodic check for streak resets
+  void _setupPeriodicStreakCheck() {
+    // Cancel any existing timers
+    _periodicCheckTimer?.cancel();
+    _midnightCheckTimer?.cancel();
+    
+    // Check every minute for immediate responsiveness
+    const checkInterval = Duration(minutes: 1);
+    
+    // Set up the 1-minute periodic check
+    _periodicCheckTimer = Timer.periodic(checkInterval, (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      _checkAndHandleStreakResets();
+    });
+    
+    // Set up a special check for midnight to catch daily resets
+    _scheduleMidnightCheck();
+  }
+  
+  // Schedule a check for midnight to catch daily resets
+  void _scheduleMidnightCheck() {
+    _midnightCheckTimer?.cancel();
+    
+    final now = DateTime.now();
+    final midnight = DateTime(now.year, now.month, now.day + 1); // Next midnight
+    final untilMidnight = midnight.difference(now);
+    
+    _midnightCheckTimer = Timer(untilMidnight, () {
+      if (!mounted) return;
+      
+      // Check for resets at midnight
+      _checkAndHandleStreakResets();
+      
+      // Schedule the next midnight check (24 hours later)
+      _scheduleMidnightCheck();
+    });
+  }
+  
+  // Helper to check if current time is within a window (handles overnight case)
+  bool _isTimeInWindow(TimeOfDay current, TimeOfDay windowStart, TimeOfDay windowEnd) {
+    final now = DateTime.now();
+    final startDateTime = DateTime(now.year, now.month, now.day, windowStart.hour, windowStart.minute);
+    DateTime endDateTime = DateTime(now.year, now.month, now.day, windowEnd.hour, windowEnd.minute);
+    
+    // Handle overnight case (e.g., 23:30 - 00:30)
+    if (windowEnd.hour < windowStart.hour || (windowEnd.hour == windowStart.hour && windowEnd.minute < windowStart.minute)) {
+      endDateTime = endDateTime.add(const Duration(days: 1));
+    }
+    
+    // If we're in the next day but the end time is still from yesterday
+    if (endDateTime.isBefore(now)) {
+      endDateTime = endDateTime.add(const Duration(days: 1));
+    }
+    
+    // If we're before the start time but the start time is from yesterday
+    if (startDateTime.isAfter(now)) {
+      final yesterdayStart = startDateTime.subtract(const Duration(days: 1));
+      final yesterdayEnd = endDateTime.subtract(const Duration(days: 1));
+      return now.isAfter(yesterdayStart) && now.isBefore(yesterdayEnd);
+    }
+    
+    return now.isAfter(startDateTime) && now.isBefore(endDateTime);
+  }
+  
+  // Check for streak resets and show notification if needed
+  Future<void> _checkAndHandleStreakResets() async {
+    if (!mounted) return;
+    
+    try {
+      final redoProvider = Provider.of<RedoProvider>(context, listen: false);
+      final streaksReset = await redoProvider.checkAndResetPeriods();
+      
+      if (!mounted) return;
+      
+      if (streaksReset > 0) {
+        // Clear any existing snackbars
+        ScaffoldMessenger.of(context).clearSnackBars();
+        
+        // Show snackbar with the number of streaks reset
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              streaksReset == 1 
+                ? '1 streak reset' 
+                : '$streaksReset streaks reset',
+              style: const TextStyle(color: Colors.white),
+            ),
+            backgroundColor: Colors.orange[700],
+            duration: const Duration(seconds: 3),
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(16.0),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8.0),
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      // Error checking streak resets - silently fail
+    }
   }
 
   Future<void> _initializeAds() async {
@@ -118,6 +230,9 @@ class _RedoHomePageState extends State<RedoHomePage> {
   }
 
   Future<void> _showAddRedoBottomSheet() async {
+    if (!mounted) return;
+    final context = this.context;
+    
     await SoundUtils.playTapSound();
     if (!mounted) return;
   
@@ -127,7 +242,9 @@ class _RedoHomePageState extends State<RedoHomePage> {
     int selectedPriority = _priority;
 
     HapticFeedback.lightImpact();
-    showModalBottomSheet(
+    if (!mounted) return;
+    
+    await showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
@@ -165,7 +282,8 @@ class _RedoHomePageState extends State<RedoHomePage> {
                       },
                       onAdd: (bool newEnableStreak) {
                         if (formKey.currentState!.validate()) {
-                          Provider.of<RedoProvider>(context, listen: false).addRedo(
+                          final provider = Provider.of<RedoProvider>(context, listen: false);
+                          provider.addRedo(
                             titleController.text,
                             selectedPeriod,
                             selectedPriority,
@@ -258,12 +376,16 @@ class _RedoHomePageState extends State<RedoHomePage> {
                 leading: Icon(Icons.info, color: widget.primaryColor),
                 title: Text('Info', style: TextStyle(color: Colors.black87)),
                 onTap: () async {
+                  if (!mounted) return;
+                  final context = this.context;
                   await SoundUtils.playTapSound();
                   if (!mounted) return;
+                  
                   Navigator.pop(context);
                   HapticFeedback.lightImpact();
+                  
                   if (!mounted) return;
-                  Navigator.push(
+                  await Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (context) => InfoPage(
@@ -351,6 +473,31 @@ class _RedoHomePageState extends State<RedoHomePage> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final primaryColor = widget.primaryColor;
+    final settingsService = widget.settingsService;
+    
+    // Show interstitial ad after a delay to avoid clashing with streak reset notifications
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      
+      // Only show ad if we haven't shown one yet in this build
+      if (!_hasShownAdInThisBuild) {
+        _hasShownAdInThisBuild = true;
+        final adService = AdService();
+        
+        // Delay the ad by 6 seconds to avoid clashing with streak reset notifications
+        // which are shown immediately on app start
+        Future.delayed(const Duration(seconds: 6), () {
+          if (mounted) {
+            adService.showInterstitialAd().catchError((_) {
+              // Error showing ad
+            });
+          }
+        });
+      }
+    });
+
     final redoProvider = Provider.of<RedoProvider>(context);
     final groupedRedos = redoProvider.groupRedosByPeriod();
     final isLargeScreen = MediaQuery.of(context).size.width > 600;
@@ -753,6 +900,8 @@ class _RedoHomePageState extends State<RedoHomePage> {
   void dispose() {
     _searchController.dispose();
     _bannerAd?.dispose();
+    _periodicCheckTimer?.cancel();
+    _midnightCheckTimer?.cancel();
     super.dispose();
   }
 }

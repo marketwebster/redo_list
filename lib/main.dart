@@ -49,7 +49,8 @@ class MyApp extends StatelessWidget {
           // Fallback color if primaryColor is invalid
           final primaryColor = themeProvider.primaryColor ?? Colors.blue;
           try {
-            return MaterialApp(
+            return ScaffoldMessenger(
+              child: MaterialApp(
               debugShowCheckedModeBanner: false,
               title: 'Redo List',
               theme: ThemeData(
@@ -100,6 +101,7 @@ class MyApp extends StatelessWidget {
                         context.read<ThemeProvider>().setColorTheme(color);
                       },
                     ),
+              ),
             );
           } catch (e, stackTrace) {
             // Log error and show fallback UI

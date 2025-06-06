@@ -70,15 +70,19 @@ class RedoProvider with ChangeNotifier {
     }
   }
 
-  Future<void> checkAndResetPeriods() async {
+  /// Checks and resets tasks that have passed their period
+  /// Returns the number of streaks that were reset
+  Future<int> checkAndResetPeriods() async {
     final currentTime = DateTime.now();
     List<Redo> updatedRedos = [];
+    int streaksReset = 0; // Counter for reset streaks
 
     for (var redo in _redos) {
       if (redo.period == TimePeriod.none) continue; // Skip todos
 
       bool shouldReset = false;
       bool missedPeriod = false;
+      DateTime? resetTime;
 
       switch (redo.period) {
         case TimePeriod.none:
@@ -86,72 +90,91 @@ class RedoProvider with ChangeNotifier {
           break;
         case TimePeriod.daily:
           final [hours, minutes] = _settingsService.dailyStartTime.split(':').map(int.parse).toList();
-          final resetTime = DateTime(currentTime.year, currentTime.month, currentTime.day, hours, minutes);
+          resetTime = DateTime(currentTime.year, currentTime.month, currentTime.day, hours, minutes);
           
           // If current time is before reset time, check against previous day's reset
           final checkTime = currentTime.isBefore(resetTime) 
               ? resetTime.subtract(const Duration(days: 1))
               : resetTime;
           
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(checkTime) ?? true);
-          missedPeriod = currentTime.difference(checkTime).inDays > 1;
+          missedPeriod = redo.lastCompleted == null || 
+                        (currentTime.difference(redo.lastCompleted!).inHours >= 24 && 
+                         currentTime.difference(redo.lastCompleted!).inDays > 1);
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
 
         case TimePeriod.weekly:
           final weekStart = _settingsService.weekStart == 'monday' ? 1 : 0;
           final daysSinceWeekStart = (currentTime.weekday - weekStart) % 7;
-          final resetTime = DateTime(currentTime.year, currentTime.month, currentTime.day)
+          resetTime = DateTime(currentTime.year, currentTime.month, currentTime.day)
               .subtract(Duration(days: daysSinceWeekStart));
           
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(resetTime) ?? true);
-          missedPeriod = currentTime.difference(resetTime).inDays > 7;
+          missedPeriod = redo.lastCompleted == null || 
+                        (currentTime.difference(redo.lastCompleted!).inDays > 7 && 
+                         resetTime.isAfter(redo.lastCompleted!));
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
 
         case TimePeriod.monthly:
-          final resetTime = DateTime(currentTime.year, currentTime.month, 1);
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(resetTime) ?? true);
-          missedPeriod = currentTime.month - (redo.lastCompleted?.month ?? currentTime.month) > 1;
+          resetTime = DateTime(currentTime.year, currentTime.month, 1);
+          final lastCompletedMonth = redo.lastCompleted?.month ?? 0;
+          final lastCompletedYear = redo.lastCompleted?.year ?? 0;
+          
+          missedPeriod = redo.lastCompleted == null || 
+                        (currentTime.year * 12 + currentTime.month) > (lastCompletedYear * 12 + lastCompletedMonth + 1);
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
 
         case TimePeriod.quarterly:
           final quarterStart = ((currentTime.month - 1) ~/ 3) * 3 + 1;
-          final resetTime = DateTime(currentTime.year, quarterStart, 1);
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(resetTime) ?? true);
-          missedPeriod = (currentTime.year - (redo.lastCompleted?.year ?? currentTime.year)) * 12 + 
-                        currentTime.month - (redo.lastCompleted?.month ?? currentTime.month) > 3;
+          resetTime = DateTime(currentTime.year, quarterStart, 1);
+          final lastCompletedQuarter = redo.lastCompleted != null 
+              ? ((redo.lastCompleted!.month - 1) ~/ 3) + 1
+              : 0;
+          final currentQuarter = ((currentTime.month - 1) ~/ 3) + 1;
+          
+          missedPeriod = redo.lastCompleted == null ||
+                        (currentTime.year > redo.lastCompleted!.year) ||
+                        (currentTime.year == redo.lastCompleted!.year && currentQuarter > lastCompletedQuarter);
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
 
         case TimePeriod.halfYearly:
           final halfYearStart = currentTime.month <= 6 ? 1 : 7;
-          final resetTime = DateTime(currentTime.year, halfYearStart, 1);
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(resetTime) ?? true);
-          missedPeriod = (currentTime.year - (redo.lastCompleted?.year ?? currentTime.year)) * 12 + 
-                        currentTime.month - (redo.lastCompleted?.month ?? currentTime.month) > 6;
+          resetTime = DateTime(currentTime.year, halfYearStart, 1);
+          final lastCompletedHalf = redo.lastCompleted != null
+              ? (redo.lastCompleted!.month <= 6 ? 1 : 2)
+              : 0;
+          final currentHalf = currentTime.month <= 6 ? 1 : 2;
+          
+          missedPeriod = redo.lastCompleted == null ||
+                        (currentTime.year > redo.lastCompleted!.year) ||
+                        (currentTime.year == redo.lastCompleted!.year && currentHalf > lastCompletedHalf);
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
 
         case TimePeriod.yearly:
-          final resetTime = DateTime(currentTime.year, 1, 1);
-          // Only reset if the task was completed in the previous period
-          shouldReset = redo.isCompleted && (redo.lastCompleted?.isBefore(resetTime) ?? true);
-          missedPeriod = currentTime.year - (redo.lastCompleted?.year ?? currentTime.year) > 1;
+          resetTime = DateTime(currentTime.year, 1, 1);
+          missedPeriod = redo.lastCompleted == null || 
+                        currentTime.year > (redo.lastCompleted?.year ?? 0);
+          shouldReset = redo.isCompleted || missedPeriod;
           break;
       }
 
       if (shouldReset) {
-        // If the task wasn't completed in the period, reset streak and icon
-        if (!redo.isCompleted && redo.enableStreak) {
+        // If the task has a streak and either it was completed or a period was missed
+        if (redo.enableStreak && (missedPeriod || !redo.isCompleted)) {
+          if (redo.enableStreak && redo.streakCount > 0) {
+            streaksReset++;
+          }
           updatedRedos.add(redo.copyWith(
             isCompleted: false,
             streakCount: 0,
             streakIcon: StreakIcon.refresh,
+            lastCompleted: redo.isCompleted ? DateTime.now() : redo.lastCompleted,
           ));
         } else {
-          // Just update completion status if task was completed
+          // Just update completion status if task was completed and no streak reset needed
           updatedRedos.add(redo.copyWith(
             isCompleted: false,
           ));
@@ -168,6 +191,8 @@ class RedoProvider with ChangeNotifier {
       ).toList();
       notifyListeners();
     }
+    
+    return streaksReset;
   }
 
   Future<void> addRedo(String title, TimePeriod period, int priority,

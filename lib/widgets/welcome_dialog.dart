@@ -62,10 +62,10 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
     }
   }
 
-  Future<void> _setDialogShown() async {
+  Future<void> _setDialogShown(bool value) async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final success = await prefs.setBool(WelcomeDialog._prefKey, true);
+      final success = await prefs.setBool(WelcomeDialog._prefKey, value);
       if (!success && mounted) {
         throw Exception('Failed to save preference');
       }
@@ -146,29 +146,27 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
               _dontShowAgain = newValue;
             });
             
-            if (newValue) {
-              try {
-                await _setDialogShown();
-              } catch (e) {
-                // Revert checkbox state on error
-                if (mounted) {
-                  setState(() {
-                    _dontShowAgain = false;
-                  });
-                }
-                // Show error to user
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: const Text('Failed to save preference'),
-                      behavior: SnackBarBehavior.floating,
-                      margin: const EdgeInsets.all(16),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
-                      ),
+            try {
+              await _setDialogShown(newValue);
+            } catch (e) {
+              // Revert checkbox state on error
+              if (mounted) {
+                setState(() {
+                  _dontShowAgain = !newValue;
+                });
+              }
+              // Show error to user
+              if (context.mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: const Text('Failed to save preference'),
+                    behavior: SnackBarBehavior.floating,
+                    margin: const EdgeInsets.all(16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
                     ),
-                  );
-                }
+                  ),
+                );
               }
             }
           },
